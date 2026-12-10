@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="color-scheme" content="light" />
   <title>QR Poll · Audience</title>
-  <link rel="stylesheet" href="/style.css?v=22" />
+  <link rel="stylesheet" href="/style.css?v=24" />
 </head>
 <body>
   <main class="wrap" id="pollPage">
@@ -14,7 +14,7 @@
         <h1 id="title">…</h1>
         <div class="code">🙋 Audience · anonymous participation · code <span id="code"></span></div>
       </div>
-      <a id="chatToggle" class="chat-toggle">Open chat</a>
+      <a id="chatToggle" class="board-link">Open Say Anything</a>
     </header>
     <nav id="tabs" class="tabs" aria-label="Polls"></nav>
     <div id="pollbox"></div>
@@ -26,38 +26,42 @@
       <button id="send">Send</button>
     </form>
   </div>
-  <main id="chatPanel" class="chat-panel" hidden aria-labelledby="chatTitle">
-    <header class="chat-head">
-      <a id="chatClose" class="chat-close"><span aria-hidden="true">←</span> Polls</a>
-      <div class="chat-heading">
+  <main id="chatPanel" class="wrap board" hidden aria-labelledby="chatTitle">
+    <header class="board-head">
+      <div>
+        <p id="chatEvent" class="board-event"></p>
         <h1 id="chatTitle">Say Anything</h1>
-        <p id="chatEvent"></p>
       </div>
+      <a id="chatClose" class="board-link board-back"><span aria-hidden="true">←</span> Polls</a>
     </header>
-    <div class="chat-history">
-      <div id="chatScroll" class="chat-scroll" tabindex="0" aria-label="Chat messages" role="region">
-        <ul id="chatFeed" class="chat-feed" aria-live="off" aria-relevant="additions"></ul>
-      </div>
-      <p id="chatEmpty" class="chat-empty" hidden>No messages yet. Start the conversation.</p>
-      <button id="chatLatest" class="chat-latest" type="button" hidden>Latest messages ↓</button>
-    </div>
-    <form class="chat-composer" id="chatForm">
+    <form class="board-composer" id="chatForm">
+      <label for="chatText">Post anonymously</label>
+      <textarea id="chatText" rows="2" maxlength="500" placeholder="What would you like to share?" required></textarea>
       <p id="chatError" class="chat-error" role="status" hidden></p>
-      <textarea id="chatText" rows="1" maxlength="500" placeholder="Message anonymously…" aria-label="Message" required></textarea>
-      <button id="chatSend" type="submit">Send</button>
+      <button id="chatSend" type="submit">Post</button>
     </form>
+    <section aria-labelledby="postsTitle">
+      <div class="board-toolbar">
+        <h2 id="postsTitle">Posts</h2>
+        <span id="boardSort" role="status"></span>
+      </div>
+      <ul id="chatFeed" class="board-feed" aria-live="off" aria-relevant="additions"></ul>
+      <p id="chatEmpty" class="board-empty" hidden>No posts yet.</p>
+    </section>
   </main>
   <script type="module">
-    import { connect, send, buildLi, setCount, renderPoll, sortMessages, updatePoll, upgradeAuthorship } from "/app.js?v=23";
+    import { connect, send, buildLi, setCount, renderPoll, sortMessages, qaSortLabels, updatePoll, upgradeAuthorship } from "/app.js?v=24";
     const pathParts = location.pathname.split("/").filter(Boolean);
     const chatMode = pathParts.at(-1) === "chat";
     const code = chatMode ? pathParts.at(-2) : pathParts.at(-1);
-    const identityLink = document.createElement("a");
-    identityLink.href = `https://qr-poll.futurereadycampus.com/identity/import?code=${encodeURIComponent(code)}`;
-    identityLink.textContent = location.hostname === "qr-poll.futurereadycampus.com"
-      ? "기존 주소에서 참여한 기록 가져오기" : "기존 참여 기록을 유지하며 새 주소로 이동";
-    identityLink.style.cssText = "display:block;padding:10px;text-align:center;font-size:13px;background:#fff3df;color:#583700";
-    document.body.prepend(identityLink);
+    if (["qr-poll.futurereadycampus.com", "qr-poll.physical-spark.com"].includes(location.hostname)) {
+      const identityLink = document.createElement("a");
+      identityLink.href = `https://qr-poll.futurereadycampus.com/identity/import?code=${encodeURIComponent(code)}`;
+      identityLink.textContent = location.hostname === "qr-poll.futurereadycampus.com"
+        ? "기존 주소에서 참여한 기록 가져오기" : "기존 참여 기록을 유지하며 새 주소로 이동";
+      identityLink.style.cssText = "display:block;padding:10px;text-align:center;font-size:13px;background:#fff3df;color:#583700";
+      document.body.prepend(identityLink);
+    }
     const feed = document.getElementById("feed");
     const pollbox = document.getElementById("pollbox");
     const composer = document.getElementById("composer");
@@ -78,29 +82,20 @@
     const chatToggle = document.getElementById("chatToggle");
     const chatClose = document.getElementById("chatClose");
     const chatFeed = document.getElementById("chatFeed");
-    const chatScroll = document.getElementById("chatScroll");
     const chatEmpty = document.getElementById("chatEmpty");
-    const chatLatest = document.getElementById("chatLatest");
-    let followingLatest = true;
+    const boardSort = document.getElementById("boardSort");
+    let chatSort = "recent";
     const chatReadKey = `qr-poll:chat-read:${code}`;
-    const chatTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+    const chatTime = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const markChatRead = () => localStorage.setItem(chatReadKey, String(Date.now()));
     const pollPath = `/r/${encodeURIComponent(code)}`;
     chatToggle.href = `${pollPath}/chat${location.search}`;
     chatClose.href = `${pollPath}${location.search}`;
-    document.body.classList.toggle("chat-page", chatMode);
     document.getElementById("pollPage").hidden = chatMode;
     chatPanel.hidden = !chatMode;
     if (chatMode) {
       document.title = "Say Anything · QR Poll";
       markChatRead();
-      const viewport = window.visualViewport;
-      viewport?.addEventListener("resize", () => {
-        if (viewport.scale === 1) document.body.style.setProperty("--chat-viewport", `${viewport.height}px`);
-      });
-      new ResizeObserver(() => {
-        if (followingLatest) scrollToLatest();
-      }).observe(chatScroll);
     }
 
     function tabs() {
@@ -118,52 +113,45 @@
       activeBtn?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
     }
 
-    function nearLatest() {
-      return chatScroll.scrollHeight - chatScroll.scrollTop - chatScroll.clientHeight < 48;
-    }
-
-    function scrollToLatest() {
-      followingLatest = true;
-      chatScroll.scrollTop = chatScroll.scrollHeight;
-      chatLatest.hidden = true;
-    }
-
-    chatScroll.addEventListener("scroll", () => {
-      followingLatest = nearLatest();
-      chatLatest.hidden = followingLatest;
-    });
-    chatLatest.addEventListener("click", () => {
-      chatScroll.focus({ preventScroll: true });
-      scrollToLatest();
-    });
-
-    function appendChatMessage(m) {
-      if (chatFeed.querySelector(`li[data-id="${m.id}"]`)) return;
-      const row = buildLi(code, m);
-      const date = new Date(m.ts);
+    function buildBoardPost(code, message) {
+      const row = buildLi(code, message);
+      const date = new Date(message.ts);
       if (Number.isFinite(date.getTime())) {
         const time = document.createElement("time");
         time.dateTime = date.toISOString();
         time.textContent = chatTime.format(date);
         row.append(time);
       }
-      chatFeed.append(row);
-      chatEmpty.hidden = true;
-      if (followingLatest) scrollToLatest();
-      else chatLatest.hidden = false;
+      return row;
+    }
+
+    function renderOrdered(list, messages, sort, buildRow = buildLi) {
+      const rows = new Map([...list.children].map((row) => [row.dataset.id, row]));
+      const focused = list.contains(document.activeElement) ? document.activeElement : null;
+      const sorted = sortMessages(messages, sort);
+      sorted.forEach((message, index) => {
+        const row = rows.get(String(message.id)) || buildRow(code, message);
+        if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
+      });
+      while (list.children.length > sorted.length) list.lastElementChild.remove();
+      if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+    }
+
+    function renderBoard() {
+      const posts = [...msgs.values()].filter((m) => (m.pollId || "qa") === "qa");
+      renderOrdered(chatFeed, posts, chatSort, buildBoardPost);
+      chatEmpty.hidden = posts.length > 0;
+    }
+
+    function applyBoardSort(sort) {
+      if (!chatMode) return;
+      chatSort = sort;
+      boardSort.textContent = qaSortLabels[sort];
+      if (initialMessagesLoaded) renderBoard();
     }
 
     function renderPollResponses() {
-      const responses = [...msgs.values()].filter((m) => m.pollId === active);
-      const rows = new Map([...feed.children].map((row) => [row.dataset.id, row]));
-      const focused = feed.contains(document.activeElement) ? document.activeElement : null;
-      const sorted = sortMessages(responses, "top");
-      sorted.forEach((message, index) => {
-        const row = rows.get(String(message.id)) || buildLi(code, message);
-        if (feed.children[index] !== row) feed.insertBefore(row, feed.children[index] || null);
-      });
-      while (feed.children.length > sorted.length) feed.lastElementChild.remove();
-      if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+      renderOrdered(feed, [...msgs.values()].filter((m) => m.pollId === active), "top");
     }
 
     function applyStage() {
@@ -192,6 +180,7 @@
       onMeta: (d) => {
         if (chatMode) {
           document.getElementById("chatEvent").textContent = d.title;
+          applyBoardSort(d.qa?.sort || "recent");
           return;
         }
         document.getElementById("title").textContent = d.title;
@@ -203,10 +192,11 @@
         if (msgs.has(m.id)) return;
         msgs.set(m.id, m);
         if ((m.pollId || "qa") === "qa") {
-          if (chatMode) appendChatMessage(m);
-          else if (m.ts > Number(localStorage.getItem(chatReadKey) || 0)) {
+          if (chatMode) {
+            if (initialMessagesLoaded) renderBoard();
+          } else if (m.ts > Number(localStorage.getItem(chatReadKey) || 0)) {
             chatToggle.classList.add("has-unread");
-            chatToggle.setAttribute("aria-label", "Open chat, unread messages");
+            chatToggle.setAttribute("aria-label", "Open Say Anything, unread posts");
           }
           return;
         }
@@ -218,7 +208,8 @@
         m.reactions = reactions;
         setCount(feed, id, reactions);
         setCount(chatFeed, id, reactions);
-        if (!chatMode && m.pollId === active) renderPollResponses();
+        if (chatMode && (m.pollId || "qa") === "qa" && chatSort === "top") renderBoard();
+        else if (!chatMode && m.pollId === active) renderPollResponses();
       },
       onDel: ({ id }) => {
         msgs.delete(id);
@@ -232,7 +223,8 @@
         m.pinned = on;
         feed.querySelector(`li[data-id="${id}"]`)?.classList.toggle("pinned", on);
         chatFeed.querySelector(`li[data-id="${id}"]`)?.classList.toggle("pinned", on);
-        if (!chatMode && m.pollId === active) renderPollResponses();
+        if (chatMode && (m.pollId || "qa") === "qa") renderBoard();
+        else if (!chatMode && m.pollId === active) renderPollResponses();
       },
       onEdit: ({ id, text }) => {
         const m = msgs.get(id); if (m) m.text = text;
@@ -247,12 +239,16 @@
         }
       },
       onStage: (s) => {
-        if (chatMode) return;
+        if (chatMode) {
+          if (s.focus === "qa" && chatSort !== s.sort) applyBoardSort(s.sort);
+          return;
+        }
         stage = s;
         const poll = polls.get(s.focus);
         if (poll) poll.sort = s.sort;
         applyStage();
       },
+      onQASort: applyBoardSort,
       onPolls: (items) => {
         if (chatMode) return;
         polls.clear(); items.forEach((p) => polls.set(p.id, p)); applyStage();
@@ -263,7 +259,7 @@
         if (polls.get(active)?.type === "text") renderPollResponses();
         return;
       }
-      chatEmpty.hidden = chatFeed.childElementCount > 0;
+      renderBoard();
       chatFeed.setAttribute("aria-live", "polite");
     });
 
@@ -300,11 +296,10 @@
         if (chatText.value === draft) chatText.value = "";
         const message = msgs.get(msg.id) || msg;
         msgs.set(msg.id, message);
-        appendChatMessage(message);
+        renderBoard();
         upgradeAuthorship(chatFeed, code, message);
-        scrollToLatest();
       } catch {
-        chatError.textContent = "Message couldn’t be sent. Try again.";
+        chatError.textContent = "Couldn’t post. Try again.";
         chatError.hidden = false;
       } finally {
         chatSend.disabled = false;

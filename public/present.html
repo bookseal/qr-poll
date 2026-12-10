@@ -25,7 +25,7 @@
   </div>
 
   <script type="module">
-    import { connect, buildLi, renderPoll, updatePoll, sortMessages } from "/app.js?v=21";
+    import { connect, buildLi, renderPoll, updatePoll, sortMessages, qaSortLabels } from "/app.js?v=24";
     const code = location.pathname.split("/").pop();
     const feed = document.getElementById("feed");
     const pollbox = document.getElementById("pollbox");
@@ -44,7 +44,7 @@
         feed.hidden = !stage.projectChat;
         const list = stage.projectChat ? [...msgs.values()].filter((m) => m.pollId === "qa") : [];
         feed.replaceChildren(...sortMessages(list, stage.sort).map((m) => buildLi(code, m)));
-        sub.textContent = stage.projectChat ? `Say Anything · ${list.length} messages` : "";
+        sub.textContent = stage.projectChat ? `Say Anything · ${list.length} messages · ${qaSortLabels[stage.sort]}` : "";
       } else {
         feed.hidden = true;
         pollbox.hidden = false;
@@ -88,6 +88,11 @@
         const poll = polls.get(s.focus);
         if (poll) poll.sort = s.sort;
         render();
+      },
+      onQASort: (sort) => {
+        if (stage.focus !== "qa") return;
+        stage.sort = sort;
+        if (stage.projectChat) render();
       },
       onPolls: (items) => { polls.clear(); items.forEach((p) => polls.set(p.id, p)); render(); },
     });
