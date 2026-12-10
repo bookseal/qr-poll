@@ -4,7 +4,7 @@ export const esc = encodeURIComponent;
 
 // code의 메타+기존 메시지 로드, 이후 SSE로 신규/리액션 수신.
 // onMsg(m): 메시지(초기 로드분 + 신규), onReact({id,reactions}): 리액션 갱신
-export async function connect(code, { onMeta, onMsg, onReact, onVote, onDel, onRestore, onPin, onEdit, onStage, onPolls } = {}) {
+export async function connect(code, { onMeta, onMsg, onReact, onVote, onDel, onRestore, onPin, onEdit, onStage, onQASort, onPolls } = {}) {
   const r = await fetch(`/api/${esc(code)}`);
   if (!r.ok) {
     document.body.innerHTML = `<div class="center"><div class="card"><h1>Event not found</h1><p>We could not find event code <b>${code}</b>.</p><a href="/">← Back home</a></div></div>`;
@@ -27,19 +27,22 @@ export async function connect(code, { onMeta, onMsg, onReact, onVote, onDel, onR
     else if (o.kind === "pin") onPin?.(o);
     else if (o.kind === "edit") onEdit?.(o);
     else if (o.kind === "stage") onStage?.(o);
+    else if (o.kind === "qa-sort") onQASort?.(o.sort);
     else if (o.kind === "polls") onPolls?.(o.polls);
     else onMsg?.(o);
   };
   return es;
 }
 
-// 고정 먼저, 그다음 정렬(recent: 최신, top: 좋아요순)
+export const qaSortLabels = { recent: "Newest first", oldest: "Oldest first", top: "Most liked" };
+
+// 고정 먼저, 그다음 선택된 정렬. 좋아요가 같으면 최신 글이 먼저 온다.
 export function sortMessages(list, sort) {
-  const rank =
-    sort === "top"
-      ? (a, b) => b.reactions - a.reactions || b.ts - a.ts
-      : (a, b) => b.ts - a.ts;
-  return [...list].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || rank(a, b));
+  const byRecent = (a, b) => b.ts - a.ts || b.id - a.id;
+  const rank = sort === "top" ? (a, b) => (b.reactions || 0) - (a.reactions || 0) || byRecent(a, b)
+    : sort === "oldest" ? (a, b) => byRecent(b, a)
+    : byRecent;
+  return [...list].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || rank(a, b));
 }
 
 // 관리자 액션 (key는 body로 전달, 서버가 검증)

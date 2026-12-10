@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light" />
   <title>QR Poll · Presenter Console</title>
-  <link rel="stylesheet" href="/style.css?v=21" />
+  <link rel="stylesheet" href="/style.css?v=24" />
 </head>
 <body>
   <div class="wrap admin">
@@ -41,7 +41,18 @@
         </section>
 
         <section id="chatPanel" class="panel" hidden>
-          <div class="panel-title">Say Anything <span id="mcount" class="count"></span><button id="archiveToggle" class="mini" type="button">Show archived</button></div>
+          <div class="panel-title">Say Anything <span id="mcount" class="count"></span></div>
+          <div class="qa-controls">
+            <label for="qaSort">Sort posts</label>
+            <select id="qaSort" aria-describedby="qaSortScope" disabled>
+              <option value="recent">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="top">Most liked</option>
+            </select>
+            <button id="archiveToggle" class="mini" type="button">Show archived</button>
+            <small id="qaSortScope">Applies to the audience and projector.</small>
+            <p id="qaSortError" class="err" role="status" hidden></p>
+          </div>
           <ul id="feed" class="adminfeed"></ul>
         </section>
 
@@ -52,7 +63,7 @@
 
   <script src="/client-config.js"></script>
   <script type="module">
-    import { connect, renderPoll, updatePoll, sortMessages, adminAction } from "/app.js?v=21";
+    import { connect, renderPoll, updatePoll, sortMessages, adminAction } from "/app.js?v=24";
     const parts = location.pathname.split("/");
     const code = parts.pop();
     const key = new URLSearchParams(location.search).get("key") || "";
@@ -66,6 +77,8 @@
     const feed = document.getElementById("feed");
     const pollsPanel = document.getElementById("pollsPanel");
     const chatPanel = document.getElementById("chatPanel");
+    const sortSelect = document.getElementById("qaSort");
+    const sortError = document.getElementById("qaSortError");
     const chatTab = document.getElementById("chatTab");
     const chatBadge = document.getElementById("chatBadge");
     const sidebarItems = document.getElementById("sidebarItems");
@@ -94,6 +107,28 @@
       }
       renderMessages();
     }
+
+    function applyQASort(sort) {
+      chatSort = sort;
+      sortSelect.value = sort;
+      if (chatView) renderMessages();
+    }
+
+    sortSelect.onchange = async () => {
+      sortSelect.disabled = true;
+      sortError.hidden = true;
+      try {
+        const saved = await adminAction(code, key, "qa-sort", { sort: sortSelect.value });
+        if (!saved) throw new Error("Sort was not saved");
+        applyQASort(saved.sort);
+      } catch {
+        sortSelect.value = chatSort;
+        sortError.textContent = "Couldn’t save the sort order. Try again.";
+        sortError.hidden = false;
+      } finally {
+        sortSelect.disabled = false;
+      }
+    };
 
     document.getElementById("pollsTab").onclick = () => setView(false);
     chatTab.onclick = () => setView(true);
@@ -132,7 +167,7 @@
 
     async function setStage(focus, projectChat = false) {
       if (!key) return;
-      const sort = focus === "qa" ? chatSort : (polls.get(focus)?.sort || "recent");
+      const sort = focus === "qa" ? undefined : (polls.get(focus)?.sort || "recent");
       const r = await adminAction(code, key, "stage", { focus, sort, projectChat });
       if (!r) document.getElementById("warn").textContent = "The admin key is invalid.";
       // 서버가 SSE로 stage를 되쏘므로 별도 렌더 불필요
@@ -268,7 +303,8 @@
         document.getElementById("title").textContent = d.title;
         pollOrder = (d.polls || []).map((p) => (polls.set(p.id, p), p.id));
         if (d.stage) stage = d.stage;
-        chatSort = d.qa?.sort || "recent";
+        applyQASort(d.qa?.sort || "recent");
+        sortSelect.disabled = !key;
         isDemo = !!d.demo;
         renderStageBar(); renderPolls(); renderMessages();
       },
@@ -289,9 +325,10 @@
       },
       onStage: (s) => {
         stage = s;
-        if (s.focus === "qa") chatSort = s.sort;
+        if (s.focus === "qa") applyQASort(s.sort);
         renderStageBar(); renderPolls(); renderMessages();
       },
+      onQASort: applyQASort,
       onPolls: (items) => {
         const prev = new Map(polls); polls.clear();
         pollOrder = items.map((p) => { const old = prev.get(p.id); polls.set(p.id, { ...p, counts: p.counts ?? old?.counts }); return p.id; });

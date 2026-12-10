@@ -48,10 +48,14 @@ function normalizePoll(p, i) {
   };
 }
 
+function normalizeQASort(sort) {
+  return sort === "top" || sort === "oldest" ? sort : "recent";
+}
+
 function normalizeMeta(meta) {
   const polls = (meta.polls || []).map(normalizePoll);
   polls.forEach((p, i) => { p.order = i; });
-  return { ...meta, polls, qaSort: meta.qaSort === "top" ? "top" : "recent" };
+  return { ...meta, polls, qaSort: normalizeQASort(meta.qaSort) };
 }
 
 function saveMeta(code, meta) {
@@ -78,7 +82,7 @@ function room(code) {
   if (r) return r;
   // stage: 강사가 프로젝터에 무엇을 어떻게 띄울지 (라이브 상태, 영속 안 함)
   const meta = eventMeta(code);
-  r = { clients: new Set(), messages: [], byId: new Map(), reactors: new Map(), votes: {}, voters: {}, stage: { focus: QA_ID, sort: meta?.qaSort || "recent", projectChat: false } };
+  r = { clients: new Set(), messages: [], byId: new Map(), reactors: new Map(), votes: {}, voters: {}, stage: { focus: QA_ID, sort: normalizeQASort(meta?.qaSort), projectChat: false } };
   const f = path.join(DATA_DIR, `${code}.jsonl`);
   if (fs.existsSync(f)) {
     for (const line of fs.readFileSync(f, "utf8").split("\n")) {
@@ -169,6 +173,14 @@ function pinMessage(code, id, on) {
   append(code, { t: "p", id, on: m.pinned });
   broadcast(code, { kind: "pin", id, on: m.pinned });
   return true;
+}
+
+function setQASort(code, meta, sort) {
+  saveMeta(code, { ...meta, qaSort: sort });
+  const stage = room(code).stage;
+  if (stage.focus === QA_ID) stage.sort = sort;
+  broadcast(code, { kind: "qa-sort", sort });
+  return { sort };
 }
 
 function setStage(code, focus, sort, projectChat = false) {
@@ -562,12 +574,21 @@ app.post("/admin/:code/pin/:id", (req, res) => {
   res.json({ ok });
 });
 
+app.post("/admin/:code/qa-sort", (req, res) => {
+  const meta = adminMeta(req, res); if (!meta) return;
+  const requested = req.body?.sort;
+  const sort = normalizeQASort(requested);
+  if (sort !== requested) return res.status(400).json({ error: "bad sort" });
+  res.json(setQASort(req.params.code, meta, sort));
+});
+
 app.post("/admin/:code/stage", (req, res) => {
   const meta = eventMeta(req.params.code);
   if (!meta) return res.status(404).json({ error: "unknown event code" });
   if (!keyOk(meta, req)) return res.status(403).json({ error: "An admin key is required." });
   const focus = (req.body?.focus ?? QA_ID).toString();
-  const sort = req.body?.sort === "top" ? "top" : "recent";
+  const sort = focus === QA_ID ? normalizeQASort(req.body?.sort ?? meta.qaSort)
+    : req.body?.sort === "top" ? "top" : "recent";
   if (focus !== QA_ID && !(meta.polls || []).some((p) => p.id === focus))
     return res.status(400).json({ error: "bad focus" });
   res.json(setStage(req.params.code, focus, sort, req.body?.projectChat === true));
@@ -722,9 +743,14 @@ function selftest() {
   assert.equal(r2.stage.projectChat, false, "idle stage keeps chat off screen");
   assert.equal(setStage(code, QA_ID, "top", true).projectChat, true, "chat is projected when explicitly selected");
   assert.equal(setStage(code, "p1", "recent", true).projectChat, false, "polls turn off chat projection");
-  setStage(code, QA_ID, "top", true);
+  setQASort(code, normalizeMeta(eventMeta(code)), "oldest");
+  assert.deepEqual(room(code).stage, { focus: "p1", sort: "recent", projectChat: false });
+  setStage(code, QA_ID, "oldest", true);
+  setQASort(code, normalizeMeta(eventMeta(code)), "top");
+  assert.deepEqual(room(code).stage, { focus: QA_ID, sort: "top", projectChat: true });
+  setQASort(code, normalizeMeta(eventMeta(code)), "oldest");
   rooms.delete(code);
-  assert.equal(room(code).stage.projectChat, false, "chat projection resets on reload");
+  assert.deepEqual(room(code).stage, { focus: QA_ID, sort: "oldest", projectChat: false });
 
   const nc = newCode();
   assert(/^\d{7}$/.test(nc) && !eventMeta(nc), "newCode: 7-digit, unused");
