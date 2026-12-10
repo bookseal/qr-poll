@@ -119,7 +119,7 @@ header .code { color: var(--muted); font-size: 13px; }
 .board-composer button { justify-self: end; min-height: 44px; }
 .board-toolbar { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; }
 .board-toolbar h2 { font-size: 18px; margin: 0; }
-.board-toolbar span, .board-empty, .board-feed time { color: #6e5e43; font-size: 14px; }
+.board-toolbar span, .board-empty, .post-time { color: #6e5e43; font-size: 14px; }
 .board-feed { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .board-feed > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
 .board-feed .txt, .board-feed .editform { flex: 0 0 100%; min-width: 0; }
@@ -127,7 +127,10 @@ header .code { color: var(--muted); font-size: 13px; }
 .board-feed .editform { flex-wrap: wrap; }
 .board-feed .editform textarea { flex-basis: 100%; min-width: 0; min-height: 76px; }
 .board-feed .react.reacted { opacity: 1; border-color: var(--accent); }
-.board-feed time { margin-inline-start: auto; }
+.board-feed .post-time { margin-inline-start: auto; }
+.present #feed li:has(.post-time), .adminfeed li:has(.post-time) { flex-wrap: wrap; row-gap: 4px; }
+.present #feed .post-time, .adminfeed .post-time { flex-basis: 100%; }
+.adminfeed li:has(.post-time) .rowmeta { flex: 0 1 auto; flex-wrap: wrap; }
 .board-feed .pinned { border-color: var(--gold); }
 .board-feed .pinned .txt::before { content: "📌 "; }
 .board-empty { margin: 0; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light" />
   <title>QR Poll · Projector</title>
-  <link rel="stylesheet" href="/style.css?v=21" />
+  <link rel="stylesheet" href="/style.css?v=25" />
 </head>
 <body>
   <div class="present">
@@ -25,7 +25,7 @@
   </div>
 
   <script type="module">
-    import { connect, buildLi, renderPoll, updatePoll, sortMessages, qaSortLabels } from "/app.js?v=24";
+    import { connect, buildLi, buildBoardPost, renderPoll, updatePoll, sortMessages, qaSortLabels } from "/app.js?v=25";
     const code = location.pathname.split("/").pop();
     const feed = document.getElementById("feed");
     const pollbox = document.getElementById("pollbox");
@@ -43,7 +43,7 @@
         pollbox.hidden = true;
         feed.hidden = !stage.projectChat;
         const list = stage.projectChat ? [...msgs.values()].filter((m) => m.pollId === "qa") : [];
-        feed.replaceChildren(...sortMessages(list, stage.sort).map((m) => buildLi(code, m)));
+        feed.replaceChildren(...sortMessages(list, stage.sort).map((m) => buildBoardPost(code, m)));
         sub.textContent = stage.projectChat ? `Say Anything · ${list.length} messages · ${qaSortLabels[stage.sort]}` : "";
       } else {
         feed.hidden = true;

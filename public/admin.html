@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light" />
   <title>QR Poll · Presenter Console</title>
-  <link rel="stylesheet" href="/style.css?v=24" />
+  <link rel="stylesheet" href="/style.css?v=25" />
 </head>
 <body>
   <div class="wrap admin">
@@ -63,7 +63,7 @@
 
   <script src="/client-config.js"></script>
   <script type="module">
-    import { connect, renderPoll, updatePoll, sortMessages, adminAction } from "/app.js?v=24";
+    import { connect, renderPoll, updatePoll, sortMessages, adminAction, postTime } from "/app.js?v=25";
     const parts = location.pathname.split("/");
     const code = parts.pop();
     const key = new URLSearchParams(location.search).get("key") || "";
@@ -195,6 +195,10 @@
       del.onclick = () => adminAction(code, key, `${m.deleted ? "restore" : "archive"}/${m.id}`);
       meta.append(cnt, pin, del);
       li.append(txt, meta);
+      if ((m.pollId || "qa") === "qa") {
+        const time = postTime(m.ts);
+        if (time) li.append(time);
+      }
       return li;
     }
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="color-scheme" content="light" />
   <title>QR Poll · Audience</title>
-  <link rel="stylesheet" href="/style.css?v=24" />
+  <link rel="stylesheet" href="/style.css?v=25" />
 </head>
 <body>
   <main class="wrap" id="pollPage">
@@ -50,7 +50,7 @@
     </section>
   </main>
   <script type="module">
-    import { connect, send, buildLi, setCount, renderPoll, sortMessages, qaSortLabels, updatePoll, upgradeAuthorship } from "/app.js?v=24";
+    import { connect, send, buildLi, buildBoardPost, setCount, renderPoll, sortMessages, qaSortLabels, updatePoll, upgradeAuthorship } from "/app.js?v=25";
     const pathParts = location.pathname.split("/").filter(Boolean);
     const chatMode = pathParts.at(-1) === "chat";
     const code = chatMode ? pathParts.at(-2) : pathParts.at(-1);
@@ -86,7 +86,6 @@
     const boardSort = document.getElementById("boardSort");
     let chatSort = "recent";
     const chatReadKey = `qr-poll:chat-read:${code}`;
-    const chatTime = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const markChatRead = () => localStorage.setItem(chatReadKey, String(Date.now()));
     const pollPath = `/r/${encodeURIComponent(code)}`;
     chatToggle.href = `${pollPath}/chat${location.search}`;
@@ -111,18 +110,6 @@
       }));
       // 가로 한 줄짜리 탭바라 활성 poll이 오른쪽 밖으로 밀려나 있을 수 있어, 항상 보이는 위치로 스크롤한다
       activeBtn?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-    }
-
-    function buildBoardPost(code, message) {
-      const row = buildLi(code, message);
-      const date = new Date(message.ts);
-      if (Number.isFinite(date.getTime())) {
-        const time = document.createElement("time");
-        time.dateTime = date.toISOString();
-        time.textContent = chatTime.format(date);
-        row.append(time);
-      }
-      return row;
     }
 
     function renderOrdered(list, messages, sort, buildRow = buildLi) {

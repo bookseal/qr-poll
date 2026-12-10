@@ -130,6 +130,27 @@ export function buildLi(code, m) {
   return li;
 }
 
+const postTimeFormat = new Intl.DateTimeFormat(undefined, {
+  month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+});
+
+export function postTime(ts) {
+  const date = new Date(ts);
+  if (ts == null || !Number.isFinite(date.getTime())) return null;
+  const time = document.createElement("time");
+  time.className = "post-time";
+  time.dateTime = date.toISOString();
+  time.textContent = postTimeFormat.format(date);
+  return time;
+}
+
+export function buildBoardPost(code, message) {
+  const row = buildLi(code, message);
+  const time = postTime(message.ts);
+  if (time) row.append(time);
+  return row;
+}
+
 function editButton(li, code, m, txt) {
   const edit = document.createElement("button");
   edit.type = "button";
